@@ -6,6 +6,13 @@ from pydantic import BaseModel, Field
 from backend.app.db.database import SessionLocal
 from backend.app.services.search_service import hybrid_search
 
+from typing import Annotated
+
+from langchain_core.tools import InjectedToolArg
+from langgraph.prebuilt import InjectedState
+
+from backend.app.services.saved_job_service import save_job
+from backend.app.db.database import SessionLocal
 
 class JobSearchInput(BaseModel):
     query: str = Field(
@@ -56,4 +63,34 @@ def search_jobs(query: str) -> str:
         db.close()
 
 
-tools = [search_jobs]
+@tool
+def save_job_tool(
+    job_id: int,
+    user_id: Annotated[int, InjectedState("user_id")]
+) -> str:
+    """Save a job from the job database to the current user's saved jobs."""
+
+    db = SessionLocal()
+
+    try:
+        saved = save_job(
+            db=db,
+            user_id=user_id,
+            job_id=job_id
+        )
+
+        return (
+            f"Job {job_id} saved successfully for user {user_id}. "
+            f"Saved job record ID: {saved.id}."
+        )
+
+    except ValueError as error:
+        return str(error)
+
+    except Exception:
+        return "Unable to save this job due to a database error."
+
+    finally:
+        db.close()
+
+tools = [search_jobs, save_job_tool]

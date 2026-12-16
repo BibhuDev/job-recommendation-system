@@ -1,17 +1,15 @@
+
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from langchain_core.messages import HumanMessage
+from sqlalchemy.orm import Session
 
 from backend.app.agents.graph import agent
 from backend.app.schemas.agent import (
     AgentChatRequest,
     AgentChatResponse
 )
-
-from fastapi import Depends
-from sqlalchemy.orm import Session
-
 from backend.app.db.database import get_db
 from backend.app.services.recommendation_service import (
     recommend_jobs_for_user
@@ -27,20 +25,19 @@ router = APIRouter(
 def chat_with_agent(request: AgentChatRequest):
     thread_id = request.thread_id or str(uuid4())
 
-    config = {
-        "configurable": {
-            "thread_id": thread_id
-        }
-    }
-
     try:
         result = agent.invoke(
             {
                 "messages": [
                     HumanMessage(content=request.message)
-                ]
+                ],
+                "user_id": request.user_id
             },
-            config=config
+            config={
+                "configurable": {
+                    "thread_id": f"{request.user_id}:{thread_id}"
+                }
+            }
         )
 
         response_message = result["messages"][-1]
@@ -50,11 +47,14 @@ def chat_with_agent(request: AgentChatRequest):
             thread_id=thread_id
         )
 
-    except Exception:
+    except Exception as error:
+        print(f"Agent execution error: {error}")
+
         raise HTTPException(
             status_code=500,
-            detail="Agent execution failed. Check the backend logs."
+            detail="Agent execution failed. Check backend logs."
         )
+
 
 @router.get("/recommendations/{user_id}")
 def get_personalized_recommendations(
@@ -94,7 +94,9 @@ def get_personalized_recommendations(
             detail=str(error)
         )
 
-    except Exception:
+    except Exception as error:
+        print(f"Recommendation error: {error}")
+
         raise HTTPException(
             status_code=500,
             detail="Could not generate job recommendations."
