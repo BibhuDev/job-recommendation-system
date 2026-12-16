@@ -6,10 +6,7 @@ from langchain_core.messages import HumanMessage
 from sqlalchemy.orm import Session
 
 from backend.app.agents.graph import agent
-from backend.app.schemas.agent import (
-    AgentChatRequest,
-    AgentChatResponse
-)
+from backend.app.schemas.agent import AgentChatRequest, AgentChatResponse
 from backend.app.db.database import get_db
 from backend.app.services.recommendation_service import (
     recommend_jobs_for_user
@@ -40,12 +37,7 @@ def chat_with_agent(request: AgentChatRequest):
             }
         )
 
-        response_message = result["messages"][-1]
-
-        return AgentChatResponse(
-            response=response_message.content,
-            thread_id=thread_id
-        )
+        return AgentChatResponse(**result["response"], thread_id=thread_id)
 
     except Exception as error:
         print(f"Agent execution error: {error}")

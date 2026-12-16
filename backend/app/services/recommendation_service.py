@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.models.user import User
 from backend.app.models.job import Job
+from backend.app.models.saved_jobs import SavedJob
+from backend.app.models.interaction import JobInteraction
 from backend.app.services.search_service import hybrid_search
 
 
@@ -107,6 +109,25 @@ def recommend_jobs_for_user(
         limit=100
     )
 
+    # Explicitly account for user history while keeping search relevance as the
+    # primary rank signal.
+    saved_ids = {row.job_id for row in db.query(SavedJob).filter(SavedJob.user_id == user_id).all()}
+    history = db.query(JobInteraction).filter(JobInteraction.user_id == user_id).all()
+    boosts = {}
+    dismissed = set()
+    for event in history:
+        if event.interaction_type == "dismiss":
+            dismissed.add(event.job_id)
+        elif event.interaction_type == "click":
+            boosts[event.job_id] = boosts.get(event.job_id, 0) + 2
+        elif event.interaction_type == "save":
+            boosts[event.job_id] = boosts.get(event.job_id, 0) + 4
+
+    candidate_ids = {job.id for job in candidates}
+    if saved_ids:
+        saved_jobs = db.query(Job).filter(Job.id.in_(saved_ids), Job.is_active.is_(True)).all()
+        candidates.extend(job for job in saved_jobs if job.id not in candidate_ids)
+
     # Apply only explicit preferences that the current Job schema supports.
     filtered_jobs = candidates
 
@@ -129,4 +150,10 @@ def recommend_jobs_for_user(
                 )
             ]
 
-    return filtered_jobs[:limit]
+    filtered_jobs = [job for job in filtered_jobs if job.id not in dismissed]
+    skill_tokens = {part.strip().lower() for part in (profile.skills or "").replace(";", ",").split(",") if part.strip()} if profile else set()
+    def score(job):
+        job_skills = (job.required_skills or "").lower()
+        skill_match = sum(1 for skill in skill_tokens if skill in job_skills)
+        return (10 if job.id in saved_ids else 0) + boosts.get(job.id, 0) + skill_match
+    return sorted(filtered_jobs, key=score, reverse=True)[:limit]

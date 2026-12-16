@@ -2,9 +2,8 @@
 from backend.app.db.database import SessionLocal
 
 from backend.app.services.search_service import (
-    bm25_search,
-    semantic_search,
-    hybrid_search
+    rrf_search,
+    rerank_candidates
 )
 
 from backend.app.services.evaluation_services import evaluate_method
@@ -20,11 +19,15 @@ TEST_QUERIES = {
     "data analysis and visualization": {5}
 }
 
-SEARCH_METHODS = {
-    "BM25": bm25_search,
-    "Semantic": semantic_search,
-    "Hybrid": hybrid_search
-}
+def evaluate_rrf(db, query, relevant_ids, k):
+    return rrf_search(db, query, limit=k)
+
+
+def evaluate_cross_encoder(db, query, relevant_ids, k):
+    return rerank_candidates(query, rrf_search(db, query, limit=30))[:k]
+
+
+SEARCH_METHODS = {"RRF": evaluate_rrf, "RRF + Cross-Encoder": evaluate_cross_encoder}
 
 
 def main():
@@ -35,18 +38,18 @@ def main():
         print("=" * 60)
 
         for method_name, search_function in SEARCH_METHODS.items():
-            metrics = evaluate_method(
-                search_function,
-                db,
-                TEST_QUERIES,
-                k=3
-            )
+            per_query = []
+            for query, relevant_ids in TEST_QUERIES.items():
+                results = search_function(db, query, relevant_ids, 3)
+                from backend.app.services.evaluation_services import precision_at_k, ndcg_at_k
+                per_query.append((precision_at_k(results, relevant_ids, 3), ndcg_at_k(results, relevant_ids, 3)))
+            metrics = {"precision": sum(row[0] for row in per_query) / len(per_query),
+                       "ndcg": sum(row[1] for row in per_query) / len(per_query)}
 
             print(f"\n{method_name} SEARCH")
             print("-" * 40)
 
             print(f"Precision@3: {metrics['precision']:.4f}")
-            print(f"Recall@3:    {metrics['recall']:.4f}")
             print(f"NDCG@3:      {metrics['ndcg']:.4f}")
 
         print("\nEvaluation completed.")

@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +12,14 @@ from backend.app.models.job import Job
 def parse_optional_int(value):
     value = (value or "").strip()
     return int(value) if value else None
+
+
+def _content_hash(*values: str | None) -> str:
+    normalized = "\x1f".join(
+        re.sub(r"\s+", " ", " ".join((value or "").lower().split())).strip()
+        for value in values
+    )
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
 def import_jobs_from_csv(db: Session, file_path: str):
@@ -32,6 +42,11 @@ def import_jobs_from_csv(db: Session, file_path: str):
                 title = (row.get("title") or "").strip()
                 company = (row.get("company") or "").strip()
                 job_url = (row.get("job_url") or "").strip()
+                content_hash = _content_hash(
+                    title, company, row.get("location"), row.get("description"),
+                    row.get("required_skills"), row.get("experience_level"),
+                    row.get("employment_type")
+                )
 
                 if not title or not company or not job_url:
                     raise ValueError(
@@ -39,7 +54,7 @@ def import_jobs_from_csv(db: Session, file_path: str):
                     )
 
                 existing = db.query(Job).filter(
-                    Job.job_url == job_url
+                    (Job.job_url == job_url) | (Job.content_hash == content_hash)
                 ).first()
 
                 if existing:
@@ -71,6 +86,7 @@ def import_jobs_from_csv(db: Session, file_path: str):
                     salary_min=parse_optional_int(row.get("salary_min")),
                     salary_max=parse_optional_int(row.get("salary_max")),
                     job_url=job_url,
+                    content_hash=content_hash,
                     posted_at=posted_at,
                 )
 

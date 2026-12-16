@@ -18,10 +18,16 @@ class JobSearchInput(BaseModel):
     query: str = Field(
         description="The job title, skills, technologies, or role the user is looking for."
     )
+    skills: list[str] | None = None
+    location: str | None = None
+    employment_type: str | None = None
+    experience_level: str | None = None
 
 
 @tool(args_schema=JobSearchInput)
-def search_jobs(query: str) -> str:
+def search_jobs(query: str, skills: list[str] | None = None,
+                location: str | None = None, employment_type: str | None = None,
+                experience_level: str | None = None) -> str:
     """Search the job database using hybrid keyword and semantic search."""
 
     db = SessionLocal()
@@ -31,7 +37,9 @@ def search_jobs(query: str) -> str:
             db=db,
             query=query,
             skip=0,
-            limit=5
+            limit=5,
+            skills=skills, location=location,
+            employment_type=employment_type, experience_level=experience_level
         )
 
         results = []

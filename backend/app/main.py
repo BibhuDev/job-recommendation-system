@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -11,6 +12,8 @@ from backend.app.api import users, profiles, preferences, jobs
 from backend.app.api.agent import router as agent_router
 
 from backend.app.api.saved_job import router as saved_jobs_router
+from backend.app.api.interactions import router as interactions_router
+from backend.app.agents.graph import setup_checkpointer
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -18,6 +21,7 @@ app = FastAPI(
     version=settings.PROJECT_VERSION,
     debug=settings.DEBUG
 )
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 
 app.include_router(users.router)
@@ -26,6 +30,12 @@ app.include_router(preferences.router)
 app.include_router(jobs.router)
 app.include_router(agent_router)
 app.include_router(saved_jobs_router)
+app.include_router(interactions_router)
+
+
+@app.on_event("startup")
+def initialize_checkpoint_tables():
+    setup_checkpointer()
 
 @app.get("/")
 def home():

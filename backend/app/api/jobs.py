@@ -72,13 +72,21 @@ def search_jobs_hybrid(
     q: str = Query(..., min_length=2),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
+    skills: str | None = Query(None),
+    location: str | None = Query(None),
+    employment_type: str | None = Query(None),
+    experience_level: str | None = Query(None),
     db: Session = Depends(get_db)
 ):
     return hybrid_search(
         db,
         query=q,
         skip=skip,
-        limit=limit
+        limit=limit,
+        skills=skills.split(",") if skills else None,
+        location=location,
+        employment_type=employment_type,
+        experience_level=experience_level
     )
 
 

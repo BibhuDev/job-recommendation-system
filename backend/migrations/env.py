@@ -6,6 +6,7 @@ from backend.app.models.user import User
 from backend.app.models.job import Job
 from backend.app.models.preference import UserPreference
 from backend.app.models.saved_jobs import SavedJob
+from backend.app.models.interaction import JobInteraction
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
