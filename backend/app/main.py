@@ -10,6 +10,7 @@ from backend.app.api import users, profiles, preferences, jobs
 
 from backend.app.api.agent import router as agent_router
 
+from backend.app.api.saved_job import router as saved_jobs_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -24,7 +25,7 @@ app.include_router(profiles.router)
 app.include_router(preferences.router)
 app.include_router(jobs.router)
 app.include_router(agent_router)
-
+app.include_router(saved_jobs_router)
 
 @app.get("/")
 def home():
